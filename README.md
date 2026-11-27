@@ -2,6 +2,8 @@
 
 **Settle shared expenses with the fewest possible bank transfers.**
 
+**[Try it in your browser →](https://srvnt.github.io/settleup/)**
+
 After a trip or a month of sharing a flat, everyone has paid for different things and split them in different ways. Working out who owes whom is tedious, and the obvious answer ("everyone pays back whoever paid") produces a tangle of small transfers. `settleup` reads a CSV of expenses and finds the **provably minimal** set of transfers that makes everyone even.
 
 ```
@@ -35,7 +37,7 @@ The engine ([`web/settleup.js`](web/settleup.js)) is a port of the Python packag
 python3 -m http.server 8000 --directory web
 ```
 
-It's plain static files, so GitHub Pages can host it as is.
+It's deployed to [srvnt.github.io/settleup](https://srvnt.github.io/settleup/) by `.github/workflows/pages.yml` on every push that changes `web/`.
 
 ---
 
