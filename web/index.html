@@ -854,6 +854,20 @@ footer code { font-family: var(--font-mono); }
       return `Couldn't send the link: ${error.message}`;
     }
 
+    // A failed sign-in comes back as ?error_description=… (and #…). Show it, then tidy the address bar.
+    const returned = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const authError = returned.get("error_description") || hashParams.get("error_description");
+    if (authError) {
+      toggleSignin(true);
+      const msg = $("signin-msg");
+      msg.className = "hint error";
+      msg.textContent = /exchange external code/i.test(authError)
+        ? "GitHub sign-in failed: Supabase couldn't confirm the login with GitHub. Please try again in a moment, or use an email link."
+        : `Sign-in failed: ${authError}`;
+      history.replaceState(null, "", location.pathname);
+    }
+
     // Only offer GitHub once it's switched on in Supabase, so the button never leads to an error.
     fetch(`${CONFIG.supabaseUrl}/auth/v1/settings`, { headers: { apikey: CONFIG.supabaseKey } })
       .then((r) => (r.ok ? r.json() : null))
