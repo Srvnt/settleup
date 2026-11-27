@@ -207,6 +207,13 @@ table.cmp-table { border-collapse: collapse; width: 100%; font-size: 14px; backg
 
 footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
 footer code { font-family: var(--font-mono); }
+footer .contact { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 14px 16px; margin-bottom: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--fg); font-size: 14px; }
+footer .contact a { color: var(--accent); font-weight: 600; }
+.contact-email { display: inline-flex; align-items: center; gap: 4px; }
+.contact-email .num { user-select: all; overflow-wrap: anywhere; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.top nav a.btn { color: var(--fg); }
+.top nav a.btn:hover { color: var(--accent); text-decoration: none; }
 
 /* Account and saved trips */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -244,6 +251,7 @@ footer code { font-family: var(--font-mono); }
     </div>
     <nav>
       <a href="#how">How it works</a>
+      <a class="btn demo-link" href="#contact">Request full demo</a>
       <div class="account" id="account" hidden>
         <span class="who" id="who" hidden></span>
         <button class="btn" id="signin-toggle" aria-expanded="false" aria-controls="signin">Sign in</button>
@@ -267,6 +275,7 @@ footer code { font-family: var(--font-mono); }
       <button class="btn primary" type="submit" id="signin-send">Email me a sign-in link</button>
     </form>
     <p class="hint" id="signin-msg">No password. You'll get an email with a link that signs you in on this device.</p>
+    <p class="hint">Sign-in not working? The demo backend runs on free servers that may be paused. <a class="demo-link" href="#contact">Request the full demo</a> and I'll start it up.</p>
   </section>
 
   <main class="board">
@@ -389,7 +398,12 @@ footer code { font-family: var(--font-mono); }
   </section>
 
   <footer>
-    <span>Runs entirely in your browser. Nothing you type is sent anywhere.</span>
+    <div class="contact" id="contact">
+      <span>Want the full demo with sign-in and saved trips? <a class="demo-link" href="#contact">Request it by email</a>:</span>
+      <span class="contact-email"><span class="num" id="contact-email"></span>
+        <button class="btn quiet" type="button" id="copy-email">Copy</button></span>
+    </div>
+    <span>The calculator runs entirely in your browser. Expenses only leave it when you sign in and save a trip.</span>
     <span>Same engine as the <code>settleup</code> Python CLI, and cross-checked against it.</span>
   </footer>
 </div>
@@ -628,6 +642,21 @@ footer code { font-family: var(--font-mono); }
     }).join("") : `<p class="empty" style="grid-column:1/-1">Balances will appear here.</p>`;
   }
 
+  /* ---------- full demo requests ---------- */
+  // Assembled in script so the address isn't sitting in the HTML for simple scrapers.
+  const CONTACT = ["petri.malmstrom", "gmail.com"].join("@");
+  const DEMO_MAILTO = `mailto:${CONTACT}?subject=${encodeURIComponent("settleup: full demo request")}` +
+    `&body=${encodeURIComponent("Hi Petri,\n\nI'd like to try the full settleup demo with sign-in and saved trips. Could you start the backend?\n\nThanks,\n")}`;
+  document.querySelectorAll(".demo-link").forEach((a) => (a.href = DEMO_MAILTO));
+  $("contact-email").textContent = CONTACT;
+  $("copy-email").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    const done = (label) => { btn.textContent = label; setTimeout(() => (btn.textContent = "Copy"), 1600); };
+    const selectIt = () => { getSelection().selectAllChildren($("contact-email")); done("Press Ctrl+C"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CONTACT).then(() => done("Copied"), selectIt);
+    else selectIt();
+  });
+
   /* ---------- account and saved trips ---------- */
   const CONFIG = {
     supabaseUrl: "https://eeothatnzyrjtunxwsnd.supabase.co",
@@ -702,6 +731,10 @@ footer code { font-family: var(--font-mono); }
 
   function showApiError(e) {
     if (e.status === 401) return setStatus("Your sign-in has expired. Sign in again to keep saving.", "error");
+    if (e.status === 0 || e.status >= 500) {
+      return setStatus("The demo backend isn't available right now. The calculator still works.", "error",
+        [{ label: "Request full demo", run: () => { location.href = DEMO_MAILTO; } }]);
+    }
     if (e.status === 409) {
       return setStatus(e.message, "error", [{ label: "Load latest", run: () => openTrip(state.trip.id, true) }]);
     }
