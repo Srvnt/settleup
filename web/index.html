@@ -623,8 +623,8 @@ footer code { font-family: var(--font-mono); }
     supabaseUrl: "https://eeothatnzyrjtunxwsnd.supabase.co",
     // Publishable key: public by design. Access control lives in the API.
     supabaseKey: "sb_publishable_f_D5Aa_1rLisp3bTU_uImA_Xw4fFGPK",
-    // Set once the API is deployed. Empty keeps saving switched off on the live site.
-    productionApi: "",
+    // Spring Boot API on Render (free plan: the first request after idle can take ~50 s).
+    productionApi: "https://settleup-api-izza.onrender.com",
   };
   const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
   const apiBase = isLocal ? "http://localhost:8080" : CONFIG.productionApi;
@@ -671,6 +671,8 @@ footer code { font-family: var(--font-mono); }
     const token = session && session.access_token;
     if (!token) throw new ApiError("Sign in first.", 401);
     let res;
+    // The free server sleeps when idle; say so instead of looking frozen.
+    const slow = setTimeout(() => setStatus("Waking up the server. The first request after a quiet spell can take up to a minute."), 3000);
     try {
       res = await fetch(apiBase + path, {
         method,
@@ -679,6 +681,8 @@ footer code { font-family: var(--font-mono); }
       });
     } catch (_) {
       throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
+    } finally {
+      clearTimeout(slow);
     }
     if (res.status === 204) return null;
     const json = await res.json().catch(() => null);
