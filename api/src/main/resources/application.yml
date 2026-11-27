@@ -5,10 +5,19 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/settleup}
     username: ${DATABASE_USER:settleup}
     password: ${DATABASE_PASSWORD:settleup}
+    hikari:
+      # Supabase's free connection pooler allows few connections; keep the pool small there.
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+  # Own schema, not "public": Supabase auto-exposes "public" through its REST API.
+  flyway:
+    schemas: ${DB_SCHEMA:settleup}
+    default-schema: ${DB_SCHEMA:settleup}
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate.default_schema: ${DB_SCHEMA:settleup}
   mvc:
     problemdetails:
       enabled: true
@@ -20,6 +29,8 @@ spring:
           issuer-uri: ${JWT_ISSUER_URI}
           jwk-set-uri: ${JWT_JWK_SET_URI}
           audiences: ${JWT_AUDIENCE:authenticated}
+          # Supabase signs with ES256 (elliptic curve); Spring defaults to RS256 only.
+          jws-algorithms: ${JWT_ALGORITHMS:ES256,RS256}
 
 server:
   port: ${PORT:8080}

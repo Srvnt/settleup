@@ -208,6 +208,28 @@ table.cmp-table { border-collapse: collapse; width: 100%; font-size: 14px; backg
 footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
 footer code { font-family: var(--font-mono); }
 
+/* Account and saved trips */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top nav { align-items: center; flex-wrap: wrap; }
+.account { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.account .who { color: var(--muted); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signin { display: grid; gap: 10px; padding: 16px 20px; margin-bottom: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.signin h2 { font-size: 18px; }
+.signin form { display: flex; flex-wrap: wrap; gap: 8px; }
+.signin input { flex: 1 1 240px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
+.signin .hint.ok { color: var(--owed); }
+.signin .hint.error { color: var(--owes); }
+.tripbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tripbar #trip-name { flex: 1 1 220px; min-width: 0; font: 600 17px/1.3 var(--font-display); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--surface); }
+.tripbar select { max-width: 100%; min-width: 0; }
+.btn.danger:hover { border-color: var(--owes); color: var(--owes); }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+.status { width: 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; color: var(--muted); min-height: 1.5em; }
+.status.ok { color: var(--owed); }
+.status.error { color: var(--owes); }
+.status .btn { padding: 2px 10px; font-size: 13px; }
+.save-hint { margin: -4px 0 14px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -217,8 +239,25 @@ footer code { font-family: var(--font-mono); }
       <div class="brand"><h1>settleup</h1><span class="tag">v1.0</span></div>
       <p class="lede">Enter who paid for what. settleup works out who owes whom, using the fewest bank transfers possible.</p>
     </div>
-    <nav><a href="#how">How it works</a></nav>
+    <nav>
+      <a href="#how">How it works</a>
+      <div class="account" id="account" hidden>
+        <span class="who" id="who" hidden></span>
+        <button class="btn" id="signin-toggle" aria-expanded="false" aria-controls="signin">Sign in</button>
+        <button class="btn quiet" id="signout" hidden>Sign out</button>
+      </div>
+    </nav>
   </header>
+
+  <section class="signin" id="signin" hidden aria-labelledby="signin-title">
+    <h2 id="signin-title">Sign in to save your trips</h2>
+    <form id="signin-form">
+      <label for="signin-email" class="visually-hidden">Email address</label>
+      <input type="email" id="signin-email" required placeholder="you@example.com" autocomplete="email">
+      <button class="btn primary" type="submit" id="signin-send">Email me a sign-in link</button>
+    </form>
+    <p class="hint" id="signin-msg">No password. You'll get an email with a link that signs you in on this device.</p>
+  </section>
 
   <main class="board">
     <section class="panel" aria-labelledby="exp-title">
@@ -236,6 +275,17 @@ footer code { font-family: var(--font-mono); }
           <label class="field-inline" for="currency">Currency <input id="currency" value="EUR" maxlength="4" autocomplete="off"></label>
         </div>
       </div>
+
+      <div class="tripbar" id="tripbar" hidden>
+        <label for="trip-name" class="visually-hidden">Trip name</label>
+        <input id="trip-name" placeholder="Name this trip" maxlength="120" autocomplete="off">
+        <button class="btn primary" id="trip-save">Save</button>
+        <select id="trip-list" class="btn" aria-label="Open a saved trip"></select>
+        <button class="btn" id="trip-new">New trip</button>
+        <button class="btn danger" id="trip-delete" hidden>Delete</button>
+        <div class="status" id="trip-status" role="status" aria-live="polite"></div>
+      </div>
+      <p class="hint save-hint" id="save-hint" hidden><a href="#" id="save-hint-link">Sign in</a> to save this trip and come back to it later.</p>
 
       <div class="drawer" id="drawer" hidden>
         <label for="csv-text" class="hint">Paste a CSV with the columns <code>description</code>, <code>paid_by</code>, <code>amount</code> and <code>split_between</code>, or choose a file.</label>
@@ -334,6 +384,7 @@ footer code { font-family: var(--font-mono); }
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script src="settleup.js"></script>
 <script>
 (() => {
@@ -406,14 +457,14 @@ footer code { font-family: var(--font-mono); }
     const i = Number(del.closest(".row").dataset.i);
     state.rows.splice(i, 1);
     if (!state.rows.length) state.rows = toRows(EXAMPLES.blank);
-    renderRows(); update();
+    setDirty(true); renderRows(); update();
     const next = rowsEl.querySelectorAll(".row")[Math.min(i, state.rows.length - 1)];
     next && next.querySelector("input").focus();
   });
   $("add").addEventListener("click", () => {
     const last = state.rows[state.rows.length - 1];
     state.rows.push({ description: "", paid_by: "", amount: "", split_between: last ? last.split_between : "" });
-    renderRows(); update();
+    setDirty(true); renderRows(); update();
     rowsEl.lastElementChild.querySelector("input").focus();
   });
 
@@ -422,7 +473,9 @@ footer code { font-family: var(--font-mono); }
   exampleSel.addEventListener("change", () => {
     state.rows = toRows(EXAMPLES[exampleSel.value]);
     state.example = exampleSel.value;
-    renderRows(); update();
+    // An example is a fresh, unsaved trip; never let it overwrite a saved one.
+    state.trip = null; state.tripName = ""; $("trip-name").value = "";
+    setDirty(false); renderRows(); update(); renderTripBar();
   });
   const markEdited = () => { if (state.example) { state.example = ""; exampleSel.value = ""; } };
 
@@ -448,7 +501,7 @@ footer code { font-family: var(--font-mono); }
     try {
       const rows = S.rowsFromCsv($("csv-text").value);
       if (!rows.length) throw new Error("The CSV has a header but no expenses below it.");
-      state.rows = rows; markEdited();
+      state.rows = rows; markEdited(); setDirty(true);
       renderRows(); update(); openDrawer(false);
     } catch (e) {
       msg.textContent = e.message; msg.hidden = false;
@@ -464,7 +517,7 @@ footer code { font-family: var(--font-mono); }
 
   /* ---------- results ---------- */
   let timer = 0;
-  function schedule() { markEdited(); clearTimeout(timer); timer = setTimeout(update, 120); }
+  function schedule() { markEdited(); setDirty(true); clearTimeout(timer); timer = setTimeout(update, 120); }
 
   const money = (c) => `<span class="num">${S.formatCents(c)}</span>`;
   const groupColor = (k) => `var(--g${(k % 4) + 1})`;
@@ -563,6 +616,236 @@ footer code { font-family: var(--font-mono); }
       return `<span class="name">${esc(name)}</span><div class="axis" aria-hidden="true">${bar}</div>` +
         `<span class="val num ${cls}">${S.formatCents(v, true)}</span>`;
     }).join("") : `<p class="empty" style="grid-column:1/-1">Balances will appear here.</p>`;
+  }
+
+  /* ---------- account and saved trips ---------- */
+  const CONFIG = {
+    supabaseUrl: "https://eeothatnzyrjtunxwsnd.supabase.co",
+    // Publishable key: public by design. Access control lives in the API.
+    supabaseKey: "sb_publishable_f_D5Aa_1rLisp3bTU_uImA_Xw4fFGPK",
+    // Set once the API is deployed. Empty keeps saving switched off on the live site.
+    productionApi: "",
+  };
+  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const apiBase = isLocal ? "http://localhost:8080" : CONFIG.productionApi;
+  const sb = apiBase && window.supabase ? window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey) : null;
+  let session = null;
+  let trips = [];
+
+  state.trip = state.trip || null;          // { id, version } of the saved trip being edited
+  state.tripName = state.tripName || "";
+  state.dirty = Boolean(state.dirty);
+  $("trip-name").value = state.tripName;
+
+  function setDirty(value) {
+    if (state.dirty === value) return;
+    state.dirty = value;
+    if (session && value) setStatus(state.trip ? "Unsaved changes" : "Not saved yet");
+  }
+
+  function setStatus(text, kind = "", actions = []) {
+    const el = $("trip-status");
+    el.className = `status ${kind}`;
+    el.replaceChildren(document.createTextNode(text));
+    for (const { label, run, danger } of actions) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = `btn${danger ? " danger" : ""}`; b.textContent = label;
+      b.addEventListener("click", run);
+      el.append(b);
+    }
+  }
+
+  /** Inline replacement for confirm(), which embedded viewers block. */
+  function confirmInline(question, yesLabel, onYes) {
+    setStatus(question, "error", [
+      { label: yesLabel, danger: true, run: onYes },
+      { label: "Cancel", run: () => { setStatus(""); renderTripBar(); } },
+    ]);
+  }
+
+  class ApiError extends Error {
+    constructor(message, status, problem) { super(message); this.status = status; this.problem = problem; }
+  }
+
+  async function api(method, path, body) {
+    const token = session && session.access_token;
+    if (!token) throw new ApiError("Sign in first.", 401);
+    let res;
+    try {
+      res = await fetch(apiBase + path, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (_) {
+      throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
+    }
+    if (res.status === 204) return null;
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError((json && json.detail) || `The server answered ${res.status}.`, res.status, json);
+    return json;
+  }
+
+  function showApiError(e) {
+    if (e.status === 401) return setStatus("Your sign-in has expired. Sign in again to keep saving.", "error");
+    if (e.status === 409) {
+      return setStatus(e.message, "error", [{ label: "Load latest", run: () => openTrip(state.trip.id, true) }]);
+    }
+    const details = e.problem && Array.isArray(e.problem.errors)
+      ? e.problem.errors.map((x) => x.message).join(" · ") : "";
+    setStatus(details ? `${e.message}: ${details}` : e.message, "error");
+  }
+
+  function busy(on) {
+    ["trip-save", "trip-new", "trip-delete", "trip-list"].forEach((id) => ($(id).disabled = on));
+  }
+
+  function renderAccount() {
+    const signedIn = Boolean(session);
+    $("who").hidden = !signedIn;
+    $("who").textContent = signedIn ? session.user.email : "";
+    $("signout").hidden = !signedIn;
+    $("signin-toggle").hidden = signedIn;
+    $("tripbar").hidden = !signedIn;
+    $("save-hint").hidden = signedIn;
+    if (signedIn) $("signin").hidden = true;
+    renderTripBar();
+  }
+
+  function renderTripBar() {
+    $("trip-delete").hidden = !state.trip;
+    const list = $("trip-list");
+    const label = trips.length ? `My trips (${trips.length})` : "No saved trips yet";
+    list.innerHTML = `<option value="" disabled>${label}</option>` + trips.map((t) =>
+      `<option value="${esc(t.id)}">${esc(t.name)} · ${t.expenseCount} · ${esc(t.totalSpent)} ${esc(t.currency)}</option>`).join("");
+    list.value = state.trip && trips.some((t) => t.id === state.trip.id) ? state.trip.id : "";
+  }
+
+  async function refreshTrips() {
+    try {
+      trips = await api("GET", "/api/trips");
+      if (state.trip && !trips.some((t) => t.id === state.trip.id)) state.trip = null;  // deleted elsewhere
+      renderTripBar();
+      if (!state.dirty) setStatus(state.trip ? "All changes saved" : trips.length ? "Open a saved trip or start a new one." : "Name this trip and save it.");
+    } catch (e) { showApiError(e); }
+  }
+
+  const filledRows = () => state.rows.filter((r) => Object.values(r).some((v) => String(v).trim()));
+
+  async function saveTrip() {
+    const name = $("trip-name").value.trim();
+    if (!name) { setStatus("Give the trip a name before saving.", "error"); $("trip-name").focus(); return; }
+    const rows = filledRows();
+    if (S.parseRows(rows).errors.length) { setStatus("Fix the rows marked in red before saving.", "error"); return; }
+    const body = {
+      name,
+      currency: state.currency,
+      version: state.trip ? state.trip.version : null,
+      expenses: rows.map((r) => ({
+        description: r.description.trim(), paidBy: r.paid_by.trim(),
+        amount: r.amount.trim(), splitBetween: r.split_between.trim(),
+      })),
+    };
+    busy(true);
+    try {
+      const saved = state.trip
+        ? await api("PUT", `/api/trips/${state.trip.id}`, body)
+        : await api("POST", "/api/trips", body);
+      state.trip = { id: saved.id, version: saved.version };
+      state.tripName = saved.name;
+      state.dirty = false;
+      save();
+      await refreshTrips();
+      setStatus(`Saved at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, "ok");
+    } catch (e) { showApiError(e); } finally { busy(false); }
+  }
+
+  async function openTrip(id, force = false) {
+    if (state.dirty && !force) {
+      return confirmInline("You have unsaved changes. Discard them and open the other trip?", "Discard",
+        () => openTrip(id, true));
+    }
+    busy(true);
+    try {
+      const trip = await api("GET", `/api/trips/${id}`);
+      state.rows = trip.expenses.length
+        ? trip.expenses.map((e) => ({ description: e.description, paid_by: e.paidBy, amount: e.amount, split_between: e.splitBetween }))
+        : toRows(EXAMPLES.blank);
+      state.currency = trip.currency; $("currency").value = trip.currency;
+      state.trip = { id: trip.id, version: trip.version };
+      state.tripName = trip.name; $("trip-name").value = trip.name;
+      state.example = ""; exampleSel.value = "";
+      state.dirty = false;
+      renderRows(); update(); renderTripBar();
+      setStatus(`Opened “${trip.name}”`, "ok");
+    } catch (e) { showApiError(e); renderTripBar(); } finally { busy(false); }
+  }
+
+  function newTrip(force = false) {
+    if (state.dirty && !force) {
+      return confirmInline("You have unsaved changes. Discard them and start a new trip?", "Discard", () => newTrip(true));
+    }
+    state.trip = null; state.tripName = ""; $("trip-name").value = "";
+    state.rows = toRows(EXAMPLES.blank); state.example = ""; exampleSel.value = "";
+    state.dirty = false;
+    renderRows(); update(); renderTripBar();
+    setStatus("New trip. Add expenses, name it and save.");
+    $("trip-name").focus();
+  }
+
+  function deleteTrip() {
+    if (!state.trip) return;
+    const name = state.tripName || "this trip";
+    confirmInline(`Delete “${name}”? This can't be undone.`, "Delete", async () => {
+      busy(true);
+      try {
+        await api("DELETE", `/api/trips/${state.trip.id}`);
+        newTrip(true);
+        await refreshTrips();
+        setStatus(`Deleted “${name}”`, "ok");
+      } catch (e) { showApiError(e); } finally { busy(false); }
+    });
+  }
+
+  if (sb) {
+    $("account").hidden = false;
+    $("save-hint").hidden = false;
+    const toggleSignin = (open) => {
+      $("signin").hidden = !open;
+      $("signin-toggle").setAttribute("aria-expanded", String(open));
+      if (open) $("signin-email").focus();
+    };
+    $("signin-toggle").addEventListener("click", () => toggleSignin($("signin").hidden));
+    $("save-hint-link").addEventListener("click", (e) => { e.preventDefault(); toggleSignin(true); });
+    $("signin-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("signin-email").value.trim();
+      const msg = $("signin-msg");
+      $("signin-send").disabled = true;
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+      $("signin-send").disabled = false;
+      msg.className = `hint ${error ? "error" : "ok"}`;
+      msg.textContent = error
+        ? `Couldn't send the link: ${error.message}`
+        : `Check your inbox at ${email} and open the link on this device. Your current expenses stay here.`;
+    });
+    $("signout").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      state.trip = null; state.dirty = false; trips = [];
+      save(); renderTripBar();
+    });
+    $("trip-save").addEventListener("click", saveTrip);
+    $("trip-new").addEventListener("click", () => newTrip());
+    $("trip-delete").addEventListener("click", deleteTrip);
+    $("trip-list").addEventListener("change", (e) => { if (e.target.value) openTrip(e.target.value); });
+    $("trip-name").addEventListener("input", (e) => { state.tripName = e.target.value; setDirty(true); save(); });
+
+    sb.auth.onAuthStateChange((event, s) => {
+      session = s;
+      renderAccount();
+      // Don't await Supabase calls inside this callback; schedule them instead.
+      if (s && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) setTimeout(refreshTrips, 0);
+    });
   }
 
   renderRows();

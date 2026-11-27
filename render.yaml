@@ -1,0 +1,35 @@
+# Render Blueprint for the settleup API (Dashboard → New → Blueprint → this repo).
+# Values marked sync: false are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: settleup-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    buildFilter:
+      paths: ["api/**"]
+    envVars:
+      # Supabase → Connect → Session pooler, written as JDBC:
+      # jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USER
+        value: postgres.eeothatnzyrjtunxwsnd
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_POOL_SIZE
+        value: "3"
+      - key: JWT_ISSUER_URI
+        value: https://eeothatnzyrjtunxwsnd.supabase.co/auth/v1
+      - key: JWT_JWK_SET_URI
+        value: https://eeothatnzyrjtunxwsnd.supabase.co/auth/v1/.well-known/jwks.json
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://srvnt.github.io
+      # Free instances have 512 MB: smaller heap share, serial GC, faster startup.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError
