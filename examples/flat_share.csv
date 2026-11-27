@@ -1,0 +1,5 @@
+date,description,paid_by,amount,split_between
+2026-10-01,Internet (October),Aino,150.00,Aino;Ben;Chloe;Dev;Emil
+2026-10-03,Cleaning supplies,Dev,150.00,Aino;Ben;Chloe;Dev;Emil
+2026-10-11,Concert ticket,Aino,30.00,Ben
+2026-10-18,Pizza night,Emil,40.00,Chloe;Emil

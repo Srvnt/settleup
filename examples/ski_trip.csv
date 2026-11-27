@@ -1,0 +1,12 @@
+date,description,paid_by,amount,split_between
+2026-02-14,Cabin rental (4 nights),Aino,960.00,Aino;Ben;Chloe;Dev;Emil;Fatima
+2026-02-14,Groceries,Ben,142.37,Aino;Ben;Chloe;Dev;Emil;Fatima
+2026-02-14,Fuel - car 1,Chloe,86.40,Aino;Chloe;Dev
+2026-02-14,Fuel - car 2,Emil,91.10,Ben;Emil;Fatima
+2026-02-15,Lift passes,Dev,624.00,Aino=104.00;Ben=104.00;Chloe=104.00;Dev=104.00;Emil=104.00;Fatima=104.00
+2026-02-15,Ski rental,Fatima,210.00,Ben;Chloe;Fatima
+2026-02-16,Dinner at the lodge,Ben,318.60,Aino;Ben*2;Chloe;Dev;Emil;Fatima*2
+2026-02-16,Sauna booking,Aino,75.00,Aino;Chloe;Emil
+2026-02-17,Breakfast run,Chloe,48.25,Aino;Ben;Chloe;Dev;Emil;Fatima
+2026-02-17,Parking,Dev,36.00,Chloe;Dev
+2026-02-17,Coffee and pulla,Ben,5.96,Aino;Ben

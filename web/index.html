@@ -1,0 +1,571 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>settleup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Settle shared expenses with the fewest possible transfers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a working ledger. Expenses editor on the left, the settlement it
+   produces on the right, the reasoning underneath. Cool slate ground,
+   cobalt ink for actions, green/rose only for who is owed and who owes. */
+:root {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --sunken: #e4e8ee;
+  --fg: #141a24;
+  --muted: #5a6578;
+  --line: #d3d9e2;
+  --accent: #2343c9;
+  --accent-soft: #dfe5fb;
+  --owed: #13795b;
+  --owed-soft: #d5efe5;
+  --owes: #b4324a;
+  --owes-soft: #f6dde2;
+  --warn-bg: #fff3d6;
+  --warn-fg: #7a5200;
+  --g1: #2343c9; --g2: #13795b; --g3: #9a4fc0; --g4: #c26a12;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f131a; --surface: #171c25; --sunken: #1f2530; --fg: #e6eaf1; --muted: #98a2b3;
+    --line: #2b3240; --accent: #8ea2ff; --accent-soft: #232c4d;
+    --owed: #4cc79b; --owed-soft: #15352b; --owes: #f07b90; --owes-soft: #3e1d25;
+    --warn-bg: #3a2e12; --warn-fg: #f3cd73;
+    --g1: #8ea2ff; --g2: #4cc79b; --g3: #c99be6; --g4: #f0a55a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f131a; --surface: #171c25; --sunken: #1f2530; --fg: #e6eaf1; --muted: #98a2b3;
+  --line: #2b3240; --accent: #8ea2ff; --accent-soft: #232c4d;
+  --owed: #4cc79b; --owed-soft: #15352b; --owes: #f07b90; --owes-soft: #3e1d25;
+  --warn-bg: #3a2e12; --warn-fg: #f3cd73;
+  --g1: #8ea2ff; --g2: #4cc79b; --g3: #c99be6; --g4: #f0a55a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.5 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; padding-block: 40px 28px; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand h1 { font-size: clamp(34px, 5vw, 48px); font-weight: 700; }
+.brand .tag { font-family: var(--font-mono); font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.lede { max-width: 54ch; margin: 6px 0 0; color: var(--muted); font-size: 17px; }
+.top nav { display: flex; gap: 20px; font-weight: 500; }
+.top nav a { color: var(--accent); text-decoration: none; }
+.top nav a:hover { text-decoration: underline; }
+
+/* Two-panel layout */
+.board { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 960px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.panel-head h2 { font-size: 22px; }
+
+/* Toolbar */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 500; font-size: 14px; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--surface); }
+.btn.quiet { border-color: transparent; color: var(--accent); padding-inline: 8px; }
+select.btn { padding-right: 28px; }
+.field-inline { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.field-inline input { width: 4.5em; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); text-transform: uppercase; }
+
+/* Expense rows */
+.cols, .row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(5.5em, 0.75fr) minmax(0, 1.7fr) 32px; gap: 8px; align-items: start; }
+.cols { padding: 0 2px 6px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.cols span { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.cols .r { text-align: right; }
+.rows { display: grid; gap: 6px; }
+.row label { display: block; min-width: 0; }
+.row label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row input { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; background: var(--surface); min-width: 0; }
+.row input:hover { border-color: var(--muted); }
+.row input.amt { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.row input.split { font-family: var(--font-mono); font-size: 13.5px; }
+.row.bad input { border-color: var(--owes); }
+.row .del { width: 32px; height: 36px; border: 0; background: none; color: var(--muted); border-radius: 7px; cursor: pointer; font-size: 18px; line-height: 1; }
+.row .del:hover { background: var(--owes-soft); color: var(--owes); }
+.row .err { grid-column: 1 / -1; margin: -2px 0 4px; font-size: 13px; color: var(--owes); }
+.row .err b { font-weight: 600; }
+.add-row { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+.hint code { font-family: var(--font-mono); font-size: 12.5px; background: var(--sunken); border-radius: 4px; padding: 1px 5px; color: var(--fg); }
+
+@media (max-width: 640px) {
+  .cols { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .row label > span { position: static; width: auto; height: auto; clip: auto; display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .row .l-desc { grid-column: 1 / 3; grid-row: 1; }
+  .row .del { grid-column: 3; grid-row: 1; align-self: end; }
+  .row .l-paid { grid-column: 1; }
+  .row .l-amt { grid-column: 2 / 4; }
+  .row .l-split { grid-column: 1 / -1; }
+}
+
+/* Import drawer */
+.drawer { margin-bottom: 16px; padding: 14px; background: var(--sunken); border-radius: 8px; display: grid; gap: 10px; }
+.drawer textarea { width: 100%; min-height: 130px; border: 1px solid var(--line); border-radius: 7px; padding: 10px; background: var(--surface); font-family: var(--font-mono); font-size: 13px; resize: vertical; }
+.drawer .tools { justify-content: space-between; }
+.drawer .msg { font-size: 13px; color: var(--owes); margin: 0; }
+
+/* Results */
+.results { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+@media (max-width: 960px) { .results { position: static; } }
+.seg { display: inline-flex; background: var(--sunken); border-radius: 8px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.headline { display: grid; gap: 4px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.headline .big { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.15; }
+.headline .big .num { font-family: var(--font-display); color: var(--accent); }
+.headline p { margin: 0; color: var(--muted); }
+
+.notice { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 14px; }
+
+.block { padding-top: 18px; display: grid; gap: 10px; }
+.block h3 { font-size: 13px; font-family: var(--font-body); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Comparison bars */
+.compare { display: grid; gap: 7px; }
+.cmp { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 2.2em; gap: 10px; align-items: center; font-size: 14px; }
+.cmp .track { height: 10px; background: var(--sunken); border-radius: 99px; overflow: hidden; }
+.cmp .fill { height: 100%; border-radius: 99px; background: var(--muted); transition: width 0.35s ease; }
+.cmp.me .fill { background: var(--accent); }
+.cmp.me { font-weight: 600; }
+.cmp .num { text-align: right; }
+
+/* Transfers */
+.groups { display: grid; gap: 10px; }
+.group { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.group-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; padding: 8px 12px; background: var(--sunken); font-size: 13px; color: var(--muted); }
+.group-head b { color: var(--fg); font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+.group-head + .transfer { border-top: 0; }
+.transfer .who { overflow-wrap: anywhere; font-weight: 500; }
+.transfer .arrow { color: var(--muted); }
+.transfer .amt { font-weight: 600; text-align: right; white-space: nowrap; }
+.transfer .amt small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 3px; }
+.empty { padding: 14px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; margin: 0; }
+
+/* Balance chart */
+.bal { display: grid; grid-template-columns: minmax(4.5em, auto) minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; font-size: 14px; }
+.bal .name { overflow-wrap: anywhere; }
+.bal .axis { position: relative; height: 18px; }
+.bal .axis::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line); }
+.bal .bar { position: absolute; top: 3px; height: 12px; border-radius: 3px; transition: width 0.35s ease, left 0.35s ease; }
+.bal .bar.pos { left: 50%; background: var(--owed); }
+.bal .bar.neg { background: var(--owes); }
+.bal .val { text-align: right; min-width: 6.5em; }
+.bal .val.pos { color: var(--owed); }
+.bal .val.neg { color: var(--owes); }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* How it works */
+.how { margin-top: 44px; display: grid; gap: 20px; }
+.how > h2 { font-size: 28px; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 860px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+.step { display: grid; gap: 8px; align-content: start; }
+.step .k { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.step h3 { font-size: 19px; }
+.step p { margin: 0; color: var(--muted); max-width: 60ch; }
+.step p b { color: var(--fg); font-weight: 600; }
+.formula { font-family: var(--font-mono); font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--fg); overflow-x: auto; }
+.table-wrap { overflow-x: auto; }
+table.cmp-table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cmp-table th, .cmp-table td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cmp-table th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--sunken); }
+.cmp-table tr:last-child td { border-bottom: 0; }
+.cmp-table code { font-family: var(--font-mono); font-size: 13px; }
+
+footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+footer code { font-family: var(--font-mono); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="brand"><h1>settleup</h1><span class="tag">v1.0</span></div>
+      <p class="lede">Enter who paid for what. settleup works out who owes whom, using the fewest bank transfers possible.</p>
+    </div>
+    <nav><a href="#how">How it works</a></nav>
+  </header>
+
+  <main class="board">
+    <section class="panel" aria-labelledby="exp-title">
+      <div class="panel-head">
+        <h2 id="exp-title">Expenses</h2>
+        <div class="tools">
+          <select id="example" class="btn" aria-label="Load an example">
+            <option value="" disabled>Load example…</option>
+            <option value="flat">Example: flat share</option>
+            <option value="ski">Example: ski trip</option>
+            <option value="blank">Start blank</option>
+          </select>
+          <button class="btn" id="import-toggle" aria-expanded="false" aria-controls="drawer">Import CSV</button>
+          <button class="btn" id="copy-csv">Copy as CSV</button>
+          <label class="field-inline" for="currency">Currency <input id="currency" value="EUR" maxlength="4" autocomplete="off"></label>
+        </div>
+      </div>
+
+      <div class="drawer" id="drawer" hidden>
+        <label for="csv-text" class="hint">Paste a CSV with the columns <code>description</code>, <code>paid_by</code>, <code>amount</code> and <code>split_between</code>, or choose a file.</label>
+        <textarea id="csv-text" spellcheck="false" placeholder="description,paid_by,amount,split_between&#10;Dinner,Aino,60.00,Aino;Ben;Chloe"></textarea>
+        <p class="msg" id="csv-msg" hidden></p>
+        <div class="tools">
+          <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" aria-label="Choose a CSV file">
+          <div class="tools">
+            <button class="btn quiet" id="import-cancel">Cancel</button>
+            <button class="btn primary" id="import-load">Replace expenses</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cols" aria-hidden="true">
+        <span>Description</span><span>Paid by</span><span class="r">Amount</span><span>Split between</span><span></span>
+      </div>
+      <div class="rows" id="rows"></div>
+      <datalist id="people"></datalist>
+
+      <div class="add-row">
+        <button class="btn" id="add">+ Add expense</button>
+        <p class="hint">Split: <code>Aino;Ben</code> equal · <code>Aino;Ben*2</code> weighted · <code>Aino=10;Ben=5</code> exact</p>
+      </div>
+    </section>
+
+    <section class="panel results" aria-labelledby="res-title" aria-live="polite">
+      <div class="panel-head">
+        <h2 id="res-title">Settlement</h2>
+        <div class="seg" role="group" aria-label="Algorithm">
+          <button id="s-exact" aria-pressed="true" title="Bitmask dynamic programming: always the minimum">Exact</button>
+          <button id="s-greedy" aria-pressed="false" title="Largest creditor meets largest debtor: fast, usually close">Greedy</button>
+        </div>
+      </div>
+
+      <div class="headline">
+        <div class="big" id="headline"></div>
+        <p id="subline"></p>
+      </div>
+      <div class="notice" id="notice" hidden></div>
+
+      <div class="block">
+        <h3>Transfers</h3>
+        <div class="groups" id="transfers"></div>
+      </div>
+
+      <div class="block">
+        <h3>Transfers needed</h3>
+        <div class="compare" id="compare"></div>
+      </div>
+
+      <div class="block">
+        <h3>Balances</h3>
+        <div class="bal" id="balances"></div>
+        <div class="legend"><span><i class="dot" style="background:var(--owed)"></i>is owed</span><span><i class="dot" style="background:var(--owes)"></i>owes</span></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="k">step 1</span>
+        <h3>Everything is in cents</h3>
+        <p>Amounts are stored as whole cents, never as floating-point numbers, so totals can't drift. When a bill doesn't divide evenly, the <b>largest-remainder method</b> hands out the leftover cents. Shares always add up to the bill, and nobody pays more than one cent over their fair share.</p>
+      </div>
+      <div class="step">
+        <span class="k">step 2</span>
+        <h3>Each person gets one balance</h3>
+        <p>What you paid minus what you owe. Positive means you're owed money. Across the whole group the balances always add up to exactly zero.</p>
+      </div>
+      <div class="step">
+        <span class="k">step 3</span>
+        <h3>Find the zero-sum groups</h3>
+        <p>A group of <b>k</b> people whose balances sum to zero can always settle in <b>k − 1</b> transfers, and never fewer. So the fewest transfers comes from splitting people into as many zero-sum groups as possible.</p>
+        <div class="formula">transfers = people − groups</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="cmp-table">
+        <thead><tr><th>Algorithm</th><th>How it works</th><th>Guarantee</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr><td><b>Exact</b></td><td>Dynamic programming over every subset of people, using bitmasks. It tracks the most zero-sum groups that can be cut out of each subset.</td><td>Always the minimum</td><td><code>O(2ⁿ · n)</code>, used for up to 16 people</td></tr>
+          <tr><td><b>Greedy</b></td><td>The person owed the most is paid by the person who owes the most, then repeat.</td><td>At most n − 1 transfers</td><td><code>O(n log n)</code>, any group size</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Finding the true minimum is NP-hard, because it contains the subset-sum problem. Real groups of friends are small, though, so the exact solver finishes in milliseconds. To see where greedy falls short, load the flat-share example and switch between the two algorithms.</p>
+  </section>
+
+  <footer>
+    <span>Runs entirely in your browser. Nothing you type is sent anywhere.</span>
+    <span>Same engine as the <code>settleup</code> Python CLI, and cross-checked against it.</span>
+  </footer>
+</div>
+
+<script src="settleup.js"></script>
+<script>
+(() => {
+  "use strict";
+  const S = window.SettleUp;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const STORE = "settleup:draft:v1";
+
+  const EXAMPLES = {
+    flat: [
+      ["Internet (October)", "Aino", "150.00", "Aino;Ben;Chloe;Dev;Emil"],
+      ["Cleaning supplies", "Dev", "150.00", "Aino;Ben;Chloe;Dev;Emil"],
+      ["Concert ticket", "Aino", "30.00", "Ben"],
+      ["Pizza night", "Emil", "40.00", "Chloe;Emil"],
+    ],
+    ski: [
+      ["Cabin rental (4 nights)", "Aino", "960.00", "Aino;Ben;Chloe;Dev;Emil;Fatima"],
+      ["Groceries", "Ben", "142.37", "Aino;Ben;Chloe;Dev;Emil;Fatima"],
+      ["Fuel, car 1", "Chloe", "86.40", "Aino;Chloe;Dev"],
+      ["Fuel, car 2", "Emil", "91.10", "Ben;Emil;Fatima"],
+      ["Lift passes", "Dev", "624.00", "Aino=104;Ben=104;Chloe=104;Dev=104;Emil=104;Fatima=104"],
+      ["Ski rental", "Fatima", "210.00", "Ben;Chloe;Fatima"],
+      ["Dinner at the lodge", "Ben", "318.60", "Aino;Ben*2;Chloe;Dev;Emil;Fatima*2"],
+      ["Sauna booking", "Aino", "75.00", "Aino;Chloe;Emil"],
+      ["Breakfast run", "Chloe", "48.25", "Aino;Ben;Chloe;Dev;Emil;Fatima"],
+      ["Parking", "Dev", "36.00", "Chloe;Dev"],
+      ["Coffee and pulla", "Ben", "5.96", "Aino;Ben"],
+    ],
+    blank: [["", "", "", ""]],
+  };
+  const toRows = (list) => list.map(([description, paid_by, amount, split_between]) => ({ description, paid_by, amount, split_between }));
+
+  const state = { rows: toRows(EXAMPLES.flat), strategy: "exact", currency: "EUR", example: "flat" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved && Array.isArray(saved.rows) && saved.rows.length) Object.assign(state, saved);
+  } catch (_) { /* storage unavailable: start from the example */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {} };
+
+  /* ---------- editor ---------- */
+  const rowsEl = $("rows");
+  let uid = 0;
+  function rowHtml(row, i) {
+    const id = `r${uid++}`;
+    const f = (key, cls, label, extra = "") =>
+      `<label class="l-${cls}" for="${id}-${cls}"><span>${label}</span>` +
+      `<input id="${id}-${cls}" class="${cls}" data-key="${key}" value="${esc(row[key])}" autocomplete="off" spellcheck="false" ${extra}></label>`;
+    return `<div class="row" data-i="${i}">` +
+      f("description", "desc", "Description", 'placeholder="What was it?"') +
+      f("paid_by", "paid", "Paid by", 'list="people" placeholder="Name"') +
+      f("amount", "amt", "Amount", 'inputmode="decimal" placeholder="0.00"') +
+      f("split_between", "split", "Split between", 'placeholder="Aino;Ben"') +
+      `<button class="del" type="button" aria-label="Remove ${esc(row.description || "this expense")}">×</button>` +
+      `<p class="err" hidden></p></div>`;
+  }
+  function renderRows() {
+    rowsEl.innerHTML = state.rows.map(rowHtml).join("");
+  }
+  rowsEl.addEventListener("input", (e) => {
+    const input = e.target.closest("input[data-key]");
+    if (!input) return;
+    const i = Number(input.closest(".row").dataset.i);
+    state.rows[i][input.dataset.key] = input.value;
+    schedule();
+  });
+  rowsEl.addEventListener("click", (e) => {
+    const del = e.target.closest(".del");
+    if (!del) return;
+    const i = Number(del.closest(".row").dataset.i);
+    state.rows.splice(i, 1);
+    if (!state.rows.length) state.rows = toRows(EXAMPLES.blank);
+    renderRows(); update();
+    const next = rowsEl.querySelectorAll(".row")[Math.min(i, state.rows.length - 1)];
+    next && next.querySelector("input").focus();
+  });
+  $("add").addEventListener("click", () => {
+    const last = state.rows[state.rows.length - 1];
+    state.rows.push({ description: "", paid_by: "", amount: "", split_between: last ? last.split_between : "" });
+    renderRows(); update();
+    rowsEl.lastElementChild.querySelector("input").focus();
+  });
+
+  const exampleSel = $("example");
+  exampleSel.value = state.example || "";
+  exampleSel.addEventListener("change", () => {
+    state.rows = toRows(EXAMPLES[exampleSel.value]);
+    state.example = exampleSel.value;
+    renderRows(); update();
+  });
+  const markEdited = () => { if (state.example) { state.example = ""; exampleSel.value = ""; } };
+
+  $("currency").value = state.currency;
+  $("currency").addEventListener("input", (e) => { state.currency = e.target.value.trim().toUpperCase() || "EUR"; schedule(); });
+
+  ["s-exact", "s-greedy"].forEach((id) =>
+    $(id).addEventListener("click", () => { state.strategy = id.slice(2); update(); }));
+
+  /* ---------- import / export ---------- */
+  const drawer = $("drawer"), toggle = $("import-toggle"), msg = $("csv-msg");
+  const openDrawer = (open) => { drawer.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); msg.hidden = true; if (open) $("csv-text").focus(); };
+  toggle.addEventListener("click", () => openDrawer(drawer.hidden));
+  $("import-cancel").addEventListener("click", () => openDrawer(false));
+  $("csv-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { $("csv-text").value = reader.result; };
+    reader.readAsText(file);
+  });
+  $("import-load").addEventListener("click", () => {
+    try {
+      const rows = S.rowsFromCsv($("csv-text").value);
+      if (!rows.length) throw new Error("The CSV has a header but no expenses below it.");
+      state.rows = rows; markEdited();
+      renderRows(); update(); openDrawer(false);
+    } catch (e) {
+      msg.textContent = e.message; msg.hidden = false;
+    }
+  });
+  $("copy-csv").addEventListener("click", (e) => {
+    const btn = e.currentTarget, csv = S.rowsToCsv(state.rows);
+    const done = (label) => { btn.textContent = label; setTimeout(() => (btn.textContent = "Copy as CSV"), 1600); };
+    const fallback = () => { openDrawer(true); const t = $("csv-text"); t.value = csv; t.select(); done("Select and copy"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(csv).then(() => done("Copied"), fallback);
+    else fallback();
+  });
+
+  /* ---------- results ---------- */
+  let timer = 0;
+  function schedule() { markEdited(); clearTimeout(timer); timer = setTimeout(update, 120); }
+
+  const money = (c) => `<span class="num">${S.formatCents(c)}</span>`;
+  const groupColor = (k) => `var(--g${(k % 4) + 1})`;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function update() {
+    save();
+    const cur = esc(state.currency);
+    const filled = state.rows.map((r, index) => ({ r, index }))
+      .filter(({ r }) => Object.values(r).some((v) => String(v).trim()));
+    const parsed = S.parseRows(filled.map(({ r }) => r));
+    const errorsByRow = new Map(parsed.errors.map((e) => [filled[e.index].index, e.message]));
+
+    rowsEl.querySelectorAll(".row").forEach((el) => {
+      const message = errorsByRow.get(Number(el.dataset.i));
+      el.classList.toggle("bad", Boolean(message));
+      const p = el.querySelector(".err");
+      p.hidden = !message;
+      p.innerHTML = message ? `<b>Left out:</b> ${esc(message)}` : "";
+    });
+
+    const expenses = parsed.expenses;
+    const balances = S.computeBalances(expenses);
+    const names = [...balances.keys()];
+    $("people").innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+
+    const active = names.filter((n) => balances.get(n) !== 0).length;
+    const exactAllowed = active <= S.EXACT_LIMIT;
+    $("s-exact").disabled = !exactAllowed;
+    const strategy = exactAllowed ? state.strategy : "greedy";
+    $("s-exact").setAttribute("aria-pressed", String(strategy === "exact"));
+    $("s-greedy").setAttribute("aria-pressed", String(strategy === "greedy"));
+
+    const result = S.settle(balances, strategy);
+    const other = S.settle(balances, strategy === "exact" ? "greedy" : "exact");
+    const exactCount = (strategy === "exact" ? result : other).transfers.length;
+    const greedyCount = (strategy === "greedy" ? result : other).transfers.length;
+    const naive = S.countPairwiseDebts(expenses);
+    const total = expenses.reduce((s, e) => s + e.amount, 0);
+    const n = result.transfers.length;
+
+    // Headline
+    if (!expenses.length) {
+      $("headline").textContent = "Add an expense to get started";
+      $("subline").textContent = "Each row is one purchase: who paid, how much, and who shares it.";
+    } else if (!n) {
+      $("headline").textContent = "Everyone is already even";
+      $("subline").innerHTML = `${plural(expenses.length, "expense", "expenses")}, ${money(total)} ${cur} in total. Nobody needs to pay anyone.`;
+    } else {
+      $("headline").innerHTML = `<span class="num">${n}</span> ${n === 1 ? "transfer settles" : "transfers settle"} everything`;
+      const saved = naive - n;
+      $("subline").innerHTML = `${plural(expenses.length, "expense", "expenses")}, ${money(total)} ${cur} in total.` +
+        (saved > 0 ? ` If everyone paid back each payer directly, it would take ${naive}.` : "");
+    }
+
+    // Notices
+    const notes = [];
+    if (parsed.errors.length) notes.push(`${plural(parsed.errors.length, "row has a problem and is", "rows have problems and are")} left out until fixed.`);
+    if (!exactAllowed) notes.push(`${active} people have non-zero balances, more than the exact solver's limit of ${S.EXACT_LIMIT}, so greedy is used.`);
+    else if (strategy === "greedy" && greedyCount > exactCount) notes.push(`Greedy needs ${greedyCount} transfers here, but the exact solver finds ${exactCount}. Switch to Exact to see the shorter plan.`);
+    $("notice").hidden = !notes.length;
+    $("notice").textContent = notes.join(" ");
+
+    // Transfers
+    const row = (t) => `<div class="transfer"><span class="who">${esc(t.debtor)}</span><span class="arrow" aria-label="pays">→</span>` +
+      `<span class="who">${esc(t.creditor)}</span><span class="amt">${money(t.amount)}<small>${cur}</small></span></div>`;
+    let html;
+    if (!n) html = `<p class="empty">${expenses.length ? "No transfers needed." : "Transfers will appear here."}</p>`;
+    else if (result.groups) {
+      html = result.groups.map((g, k) => `<div class="group"><div class="group-head">` +
+        `<b><i class="dot" style="background:${groupColor(k)}"></i>${g.members.map(esc).join(", ")}</b>` +
+        `<span>sums to zero · ${plural(g.members.length - 1, "transfer", "transfers")}</span></div>` +
+        g.transfers.map(row).join("") + `</div>`).join("");
+    } else {
+      html = `<div class="group">${result.transfers.map(row).join("")}</div>`;
+    }
+    $("transfers").innerHTML = html;
+
+    // Comparison
+    const bars = [
+      ["Pay each payer back", naive, false],
+      ["Greedy", greedyCount, strategy === "greedy"],
+      ["Exact (minimum)", exactAllowed ? exactCount : null, strategy === "exact"],
+    ];
+    const max = Math.max(1, naive, greedyCount, exactCount);
+    $("compare").innerHTML = bars.map(([label, v, me]) =>
+      `<div class="cmp${me ? " me" : ""}"><span>${label}</span><div class="track"><div class="fill" style="width:${v === null ? 0 : (v / max) * 100}%"></div></div>` +
+      `<span class="num">${v === null ? "–" : v}</span></div>`).join("");
+
+    // Balances
+    const peak = Math.max(1, ...[...balances.values()].map(Math.abs));
+    $("balances").innerHTML = names.length ? names.map((name) => {
+      const v = balances.get(name), w = (Math.abs(v) / peak) * 50;
+      const cls = v > 0 ? "pos" : v < 0 ? "neg" : "";
+      const bar = v > 0 ? `<div class="bar pos" style="width:${w}%"></div>` : v < 0 ? `<div class="bar neg" style="left:${50 - w}%;width:${w}%"></div>` : "";
+      return `<span class="name">${esc(name)}</span><div class="axis" aria-hidden="true">${bar}</div>` +
+        `<span class="val num ${cls}">${S.formatCents(v, true)}</span>`;
+    }).join("") : `<p class="empty" style="grid-column:1/-1">Balances will appear here.</p>`;
+  }
+
+  renderRows();
+  update();
+})();
+</script>
