@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: settleup-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/settleup}
+    username: ${DATABASE_USER:settleup}
+    password: ${DATABASE_PASSWORD:settleup}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Supabase: https://<project>.supabase.co/auth/v1 and .../auth/v1/.well-known/jwks.json
+          issuer-uri: ${JWT_ISSUER_URI}
+          jwk-set-uri: ${JWT_JWK_SET_URI}
+          audiences: ${JWT_AUDIENCE:authenticated}
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+settleup:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://srvnt.github.io,http://localhost:8000}

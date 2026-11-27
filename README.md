@@ -41,6 +41,10 @@ It's deployed to [srvnt.github.io/settleup](https://srvnt.github.io/settleup/) b
 
 ---
 
+## Backend API
+
+[`api/`](api/) is a Spring Boot 4.2 / Java 27 REST API for saving trips. It uses PostgreSQL with Flyway migrations, verifies JWT logins as an OAuth2 resource server, and makes sure users can only see their own trips. It has 44 tests, including integration tests against a real Postgres in Testcontainers. See [api/README.md](api/README.md).
+
 ## Quick start
 
 ```bash
@@ -136,7 +140,7 @@ The test suite covers more than hand-picked examples:
 - **Parser errors.** Each class of bad input produces the right message on the right line.
 - **CLI end to end.** Table and JSON output, exit codes, missing files.
 
-CI (`.github/workflows/ci.yml`) runs the suite on Python 3.10 through 3.14.
+CI (`.github/workflows/ci.yml`) runs the Python suite on Python 3.10 through 3.14, and the API's `./mvnw verify` on Java 27.
 
 ## Project layout
 
