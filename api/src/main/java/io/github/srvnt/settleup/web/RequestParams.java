@@ -4,12 +4,15 @@ import io.github.srvnt.settleup.engine.Settler.Strategy;
 import java.util.Arrays;
 import java.util.Locale;
 
-public final class Strategies {
+public final class RequestParams {
 
-    private Strategies() {
+    private RequestParams() {
     }
 
-    public static Strategy parse(String value) {
+    public static Strategy strategy(String value) {
+        if (value == null) {
+            return Strategy.AUTO;
+        }
         return Arrays.stream(Strategy.values())
                 .filter(s -> s.name().equalsIgnoreCase(value.strip()))
                 .findFirst()
@@ -17,7 +20,11 @@ public final class Strategies {
                         "Unknown strategy '%s'. Use auto, exact or greedy.".formatted(value)));
     }
 
-    public static String name(Strategy strategy) {
+    public static String strategyName(Strategy strategy) {
         return strategy.name().toLowerCase(Locale.ROOT);
+    }
+
+    public static String currency(String value) {
+        return value == null ? "EUR" : value.toUpperCase(Locale.ROOT);
     }
 }

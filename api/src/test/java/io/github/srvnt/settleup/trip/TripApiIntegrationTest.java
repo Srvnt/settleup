@@ -135,7 +135,6 @@ class TripApiIntegrationTest {
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.expenses", hasSize(4)));
 
-        // A second client still holding version 0 must not overwrite the newer data.
         mvc.perform(put("/api/trips/{id}", id).with(user("user-update"))
                         .contentType(MediaType.APPLICATION_JSON).content(renamed))
                 .andExpect(status().isConflict())

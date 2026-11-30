@@ -7,19 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SequencedMap;
 
-/**
- * Turns a split spec such as {@code "Aino;Ben*2"} or {@code "Aino=10.00;Ben=5.00"}
- * into exact per-person shares that always add up to the amount.
- */
 public final class Splits {
 
     private Splits() {
     }
 
-    /**
-     * Largest-remainder method: leftover cents go to the largest fractional
-     * remainders, ties broken by listing order. Nobody is off by more than a cent.
-     */
     public static SequencedMap<String, Long> weighted(long amountCents, SequencedMap<String, Integer> weights) {
         if (weights.isEmpty()) {
             throw new InvalidInputException("cannot split between zero participants");
@@ -53,28 +45,19 @@ public final class Splits {
         var exact = new LinkedHashMap<String, Long>();
         var weights = new LinkedHashMap<String, Integer>();
         for (String item : items) {
-            int eq = item.indexOf('=');
-            int star = item.indexOf('*');
-            if (eq >= 0) {
-                String name = item.substring(0, eq).strip();
-                String value = item.substring(eq + 1).strip();
+            if (item.contains("=")) {
+                var part = Part.of(item, '=');
                 long cents;
                 try {
-                    cents = Money.parse(value);
+                    cents = Money.parse(part.value());
                 } catch (InvalidInputException e) {
-                    throw new InvalidInputException("share for '%s': %s".formatted(name, e.getMessage()));
+                    throw new InvalidInputException("share for '%s': %s".formatted(part.name(), e.getMessage()));
                 }
-                exact.put(checkName(name, exact, weights), cents);
-            } else if (star >= 0) {
-                String name = item.substring(0, star).strip();
-                String value = item.substring(star + 1).strip();
-                if (!value.matches("\\d{1,6}") || Integer.parseInt(value) == 0) {
-                    throw new InvalidInputException(
-                            "weight for '%s' must be a positive whole number, got '%s'".formatted(name, value));
-                }
-                weights.put(checkName(name, exact, weights), Integer.parseInt(value));
+                exact.put(checkName(part.name(), exact, weights), cents);
             } else {
-                weights.put(checkName(item, exact, weights), 1);
+                var part = Part.of(item, '*');
+                int weight = part.weight();
+                weights.put(checkName(part.name(), exact, weights), weight);
             }
         }
         if (!exact.isEmpty() && !weights.isEmpty()) {
@@ -90,6 +73,25 @@ public final class Splits {
             return exact;
         }
         return weighted(amountCents, weights);
+    }
+
+    private record Part(String name, String value) {
+
+        static Part of(String item, char separator) {
+            int at = item.indexOf(separator);
+            return at < 0 ? new Part(item, null) : new Part(item.substring(0, at).strip(), item.substring(at + 1).strip());
+        }
+
+        int weight() {
+            if (value == null) {
+                return 1;
+            }
+            if (!value.matches("\\d{1,6}") || Integer.parseInt(value) == 0) {
+                throw new InvalidInputException(
+                        "weight for '%s' must be a positive whole number, got '%s'".formatted(name, value));
+            }
+            return Integer.parseInt(value);
+        }
     }
 
     private static String checkName(String name, SequencedMap<String, ?> a, SequencedMap<String, ?> b) {

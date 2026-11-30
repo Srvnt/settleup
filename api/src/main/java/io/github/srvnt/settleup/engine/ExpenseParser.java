@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
-/** Validates raw rows as a whole, collecting every problem rather than stopping at the first. */
 public final class ExpenseParser {
 
     public record RawExpense(String description, String paidBy, String amount, String splitBetween) {
@@ -24,7 +23,6 @@ public final class ExpenseParser {
     private ExpenseParser() {
     }
 
-    /** {@code row} in errors is the zero-based index into {@code rows}. */
     public static Result parse(List<RawExpense> rows) {
         var expenses = new ArrayList<Expense>();
         var errors = new ArrayList<RowError>();

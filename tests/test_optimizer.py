@@ -11,8 +11,6 @@ def random_balances(rng, n, magnitude=50):
 
 
 def brute_force_min_transfers(balances):
-    """Independent reference: n - (max zero-sum groups), by trying every
-    set partition. Exponential, only usable for tiny inputs."""
     values = [v for v in balances.values() if v != 0]
 
     def partitions(items):
@@ -45,8 +43,6 @@ class SettleTest(unittest.TestCase):
         self.assertEqual(settle({"A": 500, "B": -500}), [Transfer("B", "A", 500)])
 
     def test_exact_beats_greedy(self):
-        # {D, B} and {A, C, E} are independent zero-sum groups: 1 + 2 = 3
-        # transfers. Greedy pairs the biggest creditor and debtor and needs 4.
         balances = {"A": 1200, "B": -900, "C": -800, "D": 900, "E": -400}
         exact = settle(balances, "exact")
         greedy = settle(balances, "greedy")

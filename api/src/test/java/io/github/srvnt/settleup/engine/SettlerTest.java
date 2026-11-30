@@ -20,7 +20,6 @@ class SettlerTest {
 
     @Test
     void exactBeatsGreedyWhenGroupsHide() {
-        // {B, D} and {A, C, E} are separate zero-sum groups: 1 + 2 = 3 transfers. Greedy needs 4.
         Map<String, Long> balances = Map.of("A", 1200L, "B", -900L, "C", -800L, "D", 900L, "E", -400L);
         var exact = Settler.settle(balances, Strategy.EXACT);
         assertThat(exact.transfers()).hasSize(3);

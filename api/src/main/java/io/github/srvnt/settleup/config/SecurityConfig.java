@@ -15,12 +15,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/**
- * Stateless bearer-token API. The website and the API live on different
- * domains, so cookies are avoided entirely: the browser sends a JWT from the
- * identity provider and this service only verifies it (OAuth2 resource server).
- * No sessions means no CSRF exposure.
- */
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class SecurityConfig {

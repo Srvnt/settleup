@@ -1,16 +1,3 @@
-"""Reading expenses from CSV, with errors that point at the exact line.
-
-Expected columns (header row required, extra columns are ignored)::
-
-    description,paid_by,amount,split_between
-
-``split_between`` is a ``;``-separated list of participants:
-
-* ``Alice;Bob;Carol``          - equal split
-* ``Alice*2;Bob;Carol``        - weighted (Alice pays two shares)
-* ``Alice=30.00;Bob=12.50``    - exact amounts, must add up to ``amount``
-"""
-
 from __future__ import annotations
 
 import csv
@@ -33,8 +20,7 @@ class ParseError(ValueError):
 
 
 def load_expenses(path: str | Path) -> list[Expense]:
-    path = Path(path)
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with Path(path).open(newline="", encoding="utf-8-sig") as handle:
         return parse_expenses(handle, source=str(path))
 
 
@@ -48,21 +34,17 @@ def parse_expenses(stream: TextIO | Iterable[str], source: str = "<input>") -> l
         raise ParseError(source, 1, f"missing column(s): {', '.join(missing)}")
     reader.fieldnames = header
 
-    expenses: list[Expense] = []
-    spellings: dict[str, str] = {}  # casefolded name -> first spelling seen
+    expenses = []
+    spellings: dict[str, str] = {}
     for row in reader:
-        line = reader.line_num
         try:
             expense = _parse_row(row)
+            for name in (expense.paid_by, *expense.shares):
+                known = spellings.setdefault(name.casefold(), name)
+                if known != name:
+                    raise ValueError(f"'{name}' looks like a typo of '{known}' (names are case-sensitive)")
         except ValueError as exc:
-            raise ParseError(source, line, str(exc)) from None
-        for name in (expense.paid_by, *expense.shares):
-            known = spellings.setdefault(name.casefold(), name)
-            if known != name:
-                raise ParseError(
-                    source, line,
-                    f"'{name}' looks like a typo of '{known}' (names are case-sensitive)",
-                )
+            raise ParseError(source, reader.line_num, str(exc)) from None
         expenses.append(expense)
 
     if not expenses:
@@ -99,22 +81,19 @@ def _parse_split(spec: str, amount: int) -> dict[str, int]:
         if "=" in item:
             name, _, value = (part.strip() for part in item.partition("="))
             try:
-                exact[_check_name(name, exact, weights)] = parse_amount(value)
+                cents = parse_amount(value)
             except ValueError as exc:
                 raise ValueError(f"share for '{name}': {exc}") from None
-        elif "*" in item:
-            name, _, value = (part.strip() for part in item.partition("*"))
-            if not value.isdigit() or int(value) == 0:
-                raise ValueError(f"weight for '{name}' must be a positive whole number, got '{value}'")
-            weights[_check_name(name, exact, weights)] = int(value)
+            exact[_check_name(name, exact, weights)] = cents
         else:
-            weights[_check_name(item, exact, weights)] = 1
+            name, star, value = (part.strip() for part in item.partition("*"))
+            if star and (not value.isdigit() or int(value) == 0):
+                raise ValueError(f"weight for '{name}' must be a positive whole number, got '{value}'")
+            weights[_check_name(name, exact, weights)] = int(value) if star else 1
 
     if exact and weights:
         raise ValueError("cannot mix exact amounts (Name=12.00) with equal/weighted shares in one row")
-    if exact:
-        return split_exact(amount, exact)
-    return split_weighted(amount, weights)
+    return split_exact(amount, exact) if exact else split_weighted(amount, weights)
 
 
 def _check_name(name: str, *seen: dict[str, int]) -> str:

@@ -4,7 +4,7 @@ import io.github.srvnt.settleup.trip.TripDtos.TripRequest;
 import io.github.srvnt.settleup.trip.TripDtos.TripResponse;
 import io.github.srvnt.settleup.trip.TripDtos.TripSummary;
 import io.github.srvnt.settleup.web.SettlementResponse;
-import io.github.srvnt.settleup.web.Strategies;
+import io.github.srvnt.settleup.web.RequestParams;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/** A user's saved trips. The owner is always the JWT subject, never something the client sends. */
 @RestController
 @RequestMapping("/api/trips")
 public class TripController {
@@ -67,6 +66,6 @@ public class TripController {
     @GetMapping("/{id}/settlement")
     public SettlementResponse settlement(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             @RequestParam(defaultValue = "auto") String strategy) {
-        return service.settlement(jwt.getSubject(), id, Strategies.parse(strategy));
+        return service.settlement(jwt.getSubject(), id, RequestParams.strategy(strategy));
     }
 }

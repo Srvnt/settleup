@@ -5,7 +5,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** A real Postgres per test run, so Flyway migrations and queries are tested as they run in production. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Same shape as the CLI's --format json output, plus the zero-sum groups. */
 public record SettlementResponse(
         String strategy,
         String currency,
@@ -35,7 +34,7 @@ public record SettlementResponse(
         balances.forEach((name, cents) -> formatted.put(name, Money.format(cents)));
         long total = expenses.stream().mapToLong(Expense::amountCents).sum();
         return new SettlementResponse(
-                Strategies.name(settlement.strategy()),
+                RequestParams.strategyName(settlement.strategy()),
                 currency,
                 Money.format(total),
                 formatted,

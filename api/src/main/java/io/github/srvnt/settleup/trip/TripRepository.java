@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface TripRepository extends JpaRepository<Trip, UUID> {
 
-    /** Every lookup is scoped to the owner, so another user's trip is indistinguishable from a missing one. */
     @EntityGraph(attributePaths = "expenses")
     Optional<Trip> findByIdAndOwnerId(UUID id, String ownerId);
 

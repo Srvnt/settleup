@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-/** Turns expenses into one net balance per person. Positive means they are owed money. */
 public final class Ledger {
 
     private Ledger() {
@@ -20,7 +19,6 @@ public final class Ledger {
         return balances;
     }
 
-    /** Transfers needed if everyone repaid each payer directly, netting only within each pair. */
     public static int pairwiseDebtCount(List<Expense> expenses) {
         record Pair(String a, String b) {
         }

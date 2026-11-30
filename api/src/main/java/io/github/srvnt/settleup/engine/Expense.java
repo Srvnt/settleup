@@ -4,7 +4,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
 
-/** One shared purchase. {@code shares} maps each participant to the cents they owe. */
 public record Expense(String description, String paidBy, long amountCents, SequencedMap<String, Long> shares) {
 
     public Expense {

@@ -29,9 +29,9 @@ Zero dependencies, Python 3.10+, 31 tests.
 
 ## Web version
 
-[`web/`](web/) is a browser version of the same tool. You edit expenses in a table and the settlement updates as you type. It shows the zero-sum groups the exact solver found, compares the two algorithms, and charts each person's balance. Everything runs locally in the browser.
+[`web/`](web/) is a browser version of the same tool. You edit expenses in a table and the settlement updates as you type. It shows the zero-sum groups the exact solver found, compares the two algorithms, and charts each person's balance. The calculator runs entirely in the browser; signing in lets you save trips through the API.
 
-The engine ([`web/settleup.js`](web/settleup.js)) is a port of the Python package. It was cross-checked against the Python version on 800 random settlements, and every transfer matched. To run it locally:
+The page is split into [`index.html`](web/index.html) (markup), [`styles.css`](web/styles.css) and [`app.js`](web/app.js) (UI, sign-in and saved trips). The engine ([`web/settleup.js`](web/settleup.js)) is a port of the Python package. It was cross-checked against the Python version on 800 random settlements, and every transfer matched. To run it locally:
 
 ```bash
 python3 -m http.server 8000 --directory web

@@ -2,10 +2,6 @@ package io.github.srvnt.settleup.engine;
 
 import java.util.regex.Pattern;
 
-/**
- * Money as whole cents in a {@code long}. Never {@code double}: binary floating
- * point cannot represent 0.10 exactly and a ledger would slowly drift.
- */
 public final class Money {
 
     private static final Pattern AMOUNT = Pattern.compile("(\\d*)(?:\\.(\\d*))?");
@@ -15,7 +11,6 @@ public final class Money {
     private Money() {
     }
 
-    /** Parses a non-negative amount such as {@code "12.50"} into cents. */
     public static long parse(String text) {
         String raw = text == null ? "" : text.strip();
         if (raw.contains(",")) {
@@ -39,7 +34,6 @@ public final class Money {
         return Long.parseLong(whole) * 100 + Long.parseLong((frac + "00").substring(0, 2));
     }
 
-    /** Machine-readable form without thousands separators, e.g. {@code -1234.50}. */
     public static String format(long cents) {
         String sign = cents < 0 ? "-" : "";
         long abs = Math.abs(cents);

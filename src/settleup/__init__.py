@@ -1,5 +1,3 @@
-"""settleup: settle shared expenses with the fewest possible transfers."""
-
 from settleup.ledger import Expense, compute_balances, split_exact, split_weighted
 from settleup.money import format_cents, parse_amount
 from settleup.optimizer import Transfer, apply_transfers, settle

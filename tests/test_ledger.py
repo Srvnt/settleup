@@ -52,7 +52,6 @@ class BalancesTest(unittest.TestCase):
         self.assertEqual(sum(compute_balances(self.expenses).values()), 0)
 
     def test_pairwise_debts_net_within_each_pair(self):
-        # B owes A 10, C owes A 10, C owes B 7.50 -> three pairs
         self.assertEqual(count_pairwise_debts(self.expenses), 3)
         offsetting = [
             Expense("x", "A", 1000, {"B": 1000}),

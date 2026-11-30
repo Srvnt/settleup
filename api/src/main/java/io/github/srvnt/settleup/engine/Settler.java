@@ -5,26 +5,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Finds transfers that bring every balance to zero.
- *
- * <p>A group of k people whose balances sum to zero settles in k - 1 transfers
- * and never fewer, so the minimum number of transfers is
- * {@code people - (max number of disjoint zero-sum groups)}. Maximising the
- * groups is NP-hard; {@link Strategy#EXACT} solves it with an O(2^n * n)
- * bitmask DP, {@link Strategy#GREEDY} is the fast heuristic.
- */
 public final class Settler {
 
     public static final int EXACT_LIMIT = 16;
 
     public enum Strategy { AUTO, EXACT, GREEDY }
 
-    /** A zero-sum group found by the exact solver and the transfers that settle it. */
     public record Group(List<String> members, List<Transfer> transfers) {
     }
 
-    /** {@code groups} is empty for the greedy strategy. */
     public record Settlement(Strategy strategy, List<Transfer> transfers, List<Group> groups) {
     }
 
@@ -57,7 +46,6 @@ public final class Settler {
         return new Settlement(used, sorted(all), groups);
     }
 
-    /** Largest creditor meets largest debtor; ties broken by name. At most n - 1 transfers. */
     private static List<Transfer> greedy(List<Balance> balances) {
         var creditors = new ArrayList<Balance>();
         var debtors = new ArrayList<Balance>();
@@ -107,8 +95,6 @@ public final class Settler {
             int low = mask & -mask;
             sums[mask] = sums[mask ^ low] + balances.get(Integer.numberOfTrailingZeros(low)).cents();
         }
-        // groups[mask]: most zero-sum groups along a chain of subsets ending at mask.
-        // via[mask]: the person removed to reach the best parent subset.
         byte[] groups = new byte[size];
         int[] via = new int[size];
         for (int mask = 1; mask < size; mask++) {
@@ -124,7 +110,6 @@ public final class Settler {
             groups[mask] = (byte) (best + (sums[mask] == 0 ? 1 : 0));
             via[mask] = bestBit;
         }
-        // Walk the optimal chain back; zero-sum masks on it are the cut points.
         var cuts = new ArrayList<Integer>();
         for (int mask = size - 1; mask != 0; mask ^= via[mask]) {
             if (sums[mask] == 0) {

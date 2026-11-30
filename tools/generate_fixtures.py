@@ -1,11 +1,3 @@
-"""Generate settlement fixtures from the Python engine (the reference).
-
-The Java API's tests load this file and require identical transfers, so the
-three implementations (Python, JavaScript, Java) can't silently diverge.
-
-    python3 tools/generate_fixtures.py
-"""
-
 import json
 import random
 import sys
@@ -14,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from settleup.optimizer import settle  # noqa: E402
+from settleup.optimizer import settle
 
 NAMES = ["Aino", "Ben", "bob", "Zoë", "Ölli", "Chloe", "dev", "Emil"]
 OUT = ROOT / "api/src/test/resources/settlement-fixtures.json"
